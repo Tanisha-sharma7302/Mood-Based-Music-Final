@@ -18,7 +18,7 @@ const dummyTracks = [
     artist: 'Static Pulse',
     genres: ['Synthwave', 'Electronic'],
     image: 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=500&h=500&fit=crop',
-    audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3'
+    audioUrl: null
   },
   {
     id: 'track-2',
@@ -26,7 +26,7 @@ const dummyTracks = [
     artist: 'Velvet Echo',
     genres: ['Cyberpunk', 'Chill'],
     image: 'https://images.unsplash.com/photo-1557672172-298e090bd0f1?w=500&h=500&fit=crop',
-    audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3'
+    audioUrl: null
   },
   {
     id: 'track-3',
@@ -34,7 +34,7 @@ const dummyTracks = [
     artist: 'The Circuit',
     genres: ['Electronic', "Dance"],
     image: 'https://images.unsplash.com/photo-1558591710-4b4a1ae0f04d?w=500&h=500&fit=crop',
-    audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3'
+    audioUrl: null
   },
   {
     id: 'track-4',
@@ -42,7 +42,7 @@ const dummyTracks = [
     artist: 'Kavinsky',
     genres: ['Synthwave', "Driving"],
     image: 'https://images.unsplash.com/photo-1517430529647-90cce5b4fb15?w=500&h=500&fit=crop',
-    audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3'
+    audioUrl: null
   }
 ];
 
@@ -64,22 +64,10 @@ app.get('/api/spotify/status', (req, res) => {
   });
 });
 
-// Mock recommendation generation based on payload
-app.post('/api/recommendations', (req, res) => {
-  const { artists = [], genres = [], mood = 'chilled', intensity = 50, profile = {} } = req.body || {};
-  
-  // Here we would normally plug into Spotify API or a Python ML script, 
-  // but for now we return our dummyTracks with a fake explanation.
-  const explanation = `Returning ${dummyTracks.length} local dummy tracks for mood "${mood}" and intensity ${intensity}. Integrate real logic here.`;
-  
-  setTimeout(() => {
-     res.json({
-       recommendations: dummyTracks,
-       explanation: explanation,
-       source: 'dummy-local'
-     });
-  }, 1200); // add a slight delay to simulate network/computation so skeleton loaders spin
-});
+// Register recommend route (unified for /api/recommend and /api/recommendations)
+const recommendRouter = require('./routes/recommend');
+app.use('/api/recommend', recommendRouter);
+app.use('/api/recommendations', recommendRouter);
 
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);

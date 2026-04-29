@@ -4,7 +4,7 @@ import axios from 'axios';
 //  Axios Instance with JWT Interceptor
 // =============================================
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5050';
 
 const API = axios.create({
   baseURL: API_BASE_URL,
@@ -43,7 +43,7 @@ const fallbackMockData = [
     artist: 'Arijit Singh',
     genres: ['Bollywood', 'Sad'],
     image: 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=500&h=500&fit=crop',
-    audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
+    audioUrl: '',
   },
   {
     id: 'track-2',
@@ -51,7 +51,7 @@ const fallbackMockData = [
     artist: 'A.R. Rahman',
     genres: ['Bollywood', 'Sufi'],
     image: 'https://images.unsplash.com/photo-1557672172-298e090bd0f1?w=500&h=500&fit=crop',
-    audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3',
+    audioUrl: '',
   },
   {
     id: 'track-3',
@@ -59,7 +59,7 @@ const fallbackMockData = [
     artist: 'Sukhwinder Singh',
     genres: ['Bollywood', 'Energetic'],
     image: 'https://images.unsplash.com/photo-1558591710-4b4a1ae0f04d?w=500&h=500&fit=crop',
-    audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3',
+    audioUrl: '',
   },
 ];
 

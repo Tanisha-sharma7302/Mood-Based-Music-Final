@@ -20,32 +20,33 @@ def derive_mood(row):
     except (TypeError, ValueError):
         return 'chilled'
 
-    # Enhance mapping with slightly more varied logic
-    if energy >= 0.7 and valence >= 0.7:
-        return 'hyper'
-    if energy >= 0.5 and valence >= 0.6:
+    # Improved mood assignment logic
+    if valence >= 0.7 and energy >= 0.7:
         return 'happy'
-    if energy >= 0.75:
-        return 'energetic'
-    if valence <= 0.35 and energy <= 0.35:
+    if valence >= 0.7 and energy < 0.7:
+        return 'chilled'
+    if valence < 0.4 and energy < 0.4:
         return 'sad'
-    if valence <= 0.4 and energy <= 0.5:
-        return 'melancholy'
+    if energy >= 0.8:
+        return 'energetic'
+    if energy >= 0.6 and valence >= 0.5:
+        return 'hyper'
+    if danceability >= 0.7 and valence >= 0.5:
+        return 'romantic'
     if energy <= 0.4 and valence >= 0.5:
         return 'calm'
-    if valence >= 0.5 and energy <= 0.6:
-        return 'chilled'
-    if danceability >= 0.65 and energy >= 0.4:
-        return 'romantic' 
     if energy >= 0.4 and energy <= 0.7 and valence >= 0.3:
         return 'focus'
-    
+    if valence <= 0.5 and energy <= 0.5:
+        return 'melancholy'
     return 'chilled'
 
 
 def build_title(row):
     title = row.get('track_name') or row.get('title') or row.get('song') or row.get('name')
     artist = row.get('track_artist') or row.get('artist') or row.get('singer') or row.get('artist_name')
+    if pd.isna(artist):
+        artist = 'Unknown Artist'
     return str(title or 'Unknown Title'), str(artist or 'Unknown Artist')
 
 
@@ -102,18 +103,20 @@ def to_frontend_track(row):
     else:
         genre_list = [str(genres)]
 
-    popularity = row.get('popularity', 50)
+    popularity = row.get('popularity', None)
+    if (popularity is None or pd.isna(popularity)) and 'track_popularity' in row:
+        popularity = row.get('track_popularity')
+    if popularity is None or pd.isna(popularity):
+        for alt in ['Popularity', 'pop', 'score']:
+            if alt in row:
+                popularity = row.get(alt)
+                break
     try:
         popularity = int(float(popularity))
     except (TypeError, ValueError):
         popularity = 50
 
-    # Use row index or fallback for variety in audio URLs for the presentation
     track_id = int(row.get('id', row.name))
-    # Add a unique seed for diversity
-    audio_seed = (track_id + hash(title)) % 16
-    audio_fallback = f'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-{(audio_seed) + 1}.mp3'
-
     return {
         'id': str(track_id),
         'title': title,
@@ -122,12 +125,25 @@ def to_frontend_track(row):
         'mood': str(row.get('mood', 'chilled')).lower(),
         'popularity': popularity,
         'image': row.get('image', 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=500&h=500&fit=crop'),
-        'audioUrl': row.get('audioUrl', audio_fallback),
+        'audioUrl': row.get('audioUrl', None),
     }
 
 
 def recommend(payload):
     mood = str(payload.get('mood', 'chilled')).strip().lower() or 'chilled'
+    # Map frontend moods to dataset moods if needed
+    mood_map = {
+        'happy': 'happy',
+        'sad': 'sad',
+        'calm': 'calm',
+        'energetic': 'energetic',
+        'romantic': 'romantic',
+        'melancholy': 'melancholy',
+        'focus': 'focus',
+        'hyper': 'hyper',
+        'chilled': 'chilled',
+    }
+    mapped_mood = mood_map.get(mood, 'chilled')
     query = str(payload.get('query', '')).strip().lower()
     limit = int(payload.get('limit', 20) or 20)
     page = int(payload.get('page', 1) or 1)
@@ -138,14 +154,15 @@ def recommend(payload):
 
     df = normalize_dataset(pd.read_csv(DATASET_PATH))
 
-    related = get_related_moods(mood)
+    related = get_related_moods(mapped_mood)
     if intensity < 65 and related:
-        mood_frame = df[df['mood'].isin([mood] + related)].copy()
+        mood_frame = df[df['mood'].isin([mapped_mood] + related)].copy()
     else:
-        mood_frame = df[df['mood'] == mood].copy()
+        mood_frame = df[df['mood'] == mapped_mood].copy()
 
+    # If still empty, fallback to random sample
     if mood_frame.empty:
-        mood_frame = df[df['mood'].isin(related)].copy() if related else df.copy()
+        mood_frame = df.sample(n=min(limit, len(df))) if len(df) > 0 else df.copy()
 
     if query:
         query_mask = (
@@ -180,9 +197,15 @@ def recommend(payload):
     total = int(len(mood_frame))
     pages = max((total + limit - 1) // limit, 1) if total else 1
 
-    explanation = f'Found {len(recommendations)} tracks for "{mood}" from the ML dataset.'
-    if query:
-      explanation += f' Filtered by "{query}".'
+    # Always ensure recommendations is not empty
+    if not recommendations:
+        fallback_frame = df.sample(n=min(limit, len(df))) if len(df) > 0 else []
+        recommendations = [to_frontend_track(row) for _, row in fallback_frame.iterrows()] if hasattr(fallback_frame, 'iterrows') else []
+        explanation = f'No recommendations found for mood "{mood}". Showing random tracks instead.'
+    else:
+        explanation = f'Found {len(recommendations)} tracks for "{mood}" from the ML dataset.'
+        if query:
+            explanation += f' Filtered by "{query}".'
 
     return {
         'recommendations': recommendations,

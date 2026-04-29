@@ -20,46 +20,21 @@ const ApiError = require("../utils/ApiError");
 const logger = require("../config/logger");
 
 const resolveRecommendations = async (mood, options = {}) => {
+  // Always use Python ML recommender (no curated fallback)
   const normalizedMood = mood.toLowerCase().trim();
-  const query = (options.query || "").toLowerCase().trim();
-
-  // 1. Check if query maps to a mood
-  let targetMood = normalizedMood;
-  if (query) {
-    for (const [kw, m] of Object.entries(keywordToMood)) {
-      if (query.includes(kw)) {
-        targetMood = m;
-        break;
-      }
-    }
-  }
-
-  // 2. Return from our curated moodPlaylists if available
-  if (moodPlaylists[targetMood]) {
-    return {
-      recommendations: moodPlaylists[targetMood],
-      explanation: `Spotify-style ${targetMood} playlist curated for you.`,
-      source: "curated-mood-map",
-      mood: targetMood
-    };
-  }
-
-  // Fallback to ML if curated not found
-  const mlResult = await getMlRecommendations({ mood: targetMood, ...options });
-
+  const mlResult = await getMlRecommendations({ mood: normalizedMood, ...options });
   if (mlResult && Array.isArray(mlResult.recommendations) && mlResult.recommendations.length > 0) {
     return {
       ...mlResult,
       source: mlResult.source || "ml-dataset",
     };
   }
-
-  // Final fallback to the 'chilled' curated playlist if everything else is empty
+  // If ML returns nothing, return empty array and explanation
   return {
-    recommendations: moodPlaylists["chilled"] || [],
-    explanation: "Showing curated chilled tracks as fallback.",
-    source: "curated-fallback",
-    mood: "chilled"
+    recommendations: [],
+    explanation: "No recommendations found for this mood.",
+    source: "ml-dataset",
+    mood: normalizedMood
   };
 };
 
@@ -77,42 +52,12 @@ const resolveRecommendations = async (mood, options = {}) => {
  * @body {Array} genres - Optional genre preferences
  * @body {Object} profile - Optional user profile
  */
+// Use the same enrichment handler as backend/routes/recommend.js
+const { recommendEnrichmentHandler } = require("../../routes/recommend");
+
 const getRecommendationsHandler = async (req, res, next) => {
-  try {
-    const {
-      mood = "chilled",
-      intensity = 50,
-      query = "",
-      artists = [],
-      genres = [],
-      profile = {},
-      page = 1,
-      limit = 20,
-    } = req.body || {};
-
-    logger.info(`?? Recommendation request: mood=${mood}, intensity=${intensity}, query="${query}"`);
-
-    // Get recommendations from the service
-    const result = await resolveRecommendations(mood, {
-      limit: parseInt(limit),
-      page: parseInt(page),
-      intensity: parseInt(intensity),
-      query,
-    });
-
-    // Return in the format the frontend expects:
-    // { recommendations: [...], explanation: "...", source: "..." }
-    return res.status(200).json({
-      recommendations: result.recommendations,
-      explanation: result.explanation,
-      source: result.source,
-      total: result.total,
-      page: result.page,
-      pages: result.pages,
-    });
-  } catch (error) {
-    next(error);
-  }
+  console.log("USING ENRICHMENT PIPELINE");
+  return recommendEnrichmentHandler(req, res, next);
 };
 
 /**

@@ -6,21 +6,8 @@ const logger = require('../config/logger');
 const SCRIPT_PATH = path.resolve(__dirname, '../../../ai_ml/recommend.py');
 
 const getPythonCandidates = () => {
-  const candidates = [];
-
-  if (process.env.PYTHON_EXECUTABLE) {
-    candidates.push(process.env.PYTHON_EXECUTABLE);
-  }
-
-  const workspaceVenvPython = path.resolve(__dirname, '../../../../.venv/Scripts/python.exe');
-  if (fs.existsSync(workspaceVenvPython)) {
-    candidates.push(workspaceVenvPython);
-  }
-
-  candidates.push('python');
-  candidates.push('py');
-
-  return candidates;
+  // Force use of python3 for macOS compatibility
+  return ['python3'];
 };
 
 const runPythonScript = (payload) => {

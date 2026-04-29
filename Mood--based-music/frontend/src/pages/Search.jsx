@@ -1,3 +1,8 @@
+// Framer Motion itemVariants for animated grid items (minimal, matches Home.jsx)
+const itemVariants = {
+  hidden: { opacity: 0, scale: 0.95, y: 20 },
+  show: { opacity: 1, scale: 1, y: 0, transition: { type: "spring", stiffness: 250, damping: 25 } }
+};
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MdSearch, MdClear, MdMusicNote } from 'react-icons/md';
@@ -74,20 +79,16 @@ const Search = () => {
       setMoodResults([]);
       return;
     }
-    console.log('Selected Mood:', moodId);
     setSelectedMood(moodId);
     setQuery('');
     setResults([]);
     setSearched(false);
     setMoodLoading(true);
     try {
-      // FIX: Use recommendations endpoint instead of generic songs endpoint
-      const res = await API.post('/api/recommendations', { mood: moodId, limit: 30 });
-      console.log('Mood recommendations raw res:', res.data);
-      
-      const recommendations = res.data?.data?.recommendations || res.data?.recommendations || [];
-      console.log('Processed recommendations:', recommendations);
-      
+      // Always use backend port 5050
+      const res = await API.post('/api/recommend', { mood: moodId, limit: 30 });
+      // Always use response.data.recommendations
+      const recommendations = res.data?.recommendations || [];
       setMoodResults(recommendations.map((s) => ({ ...s, id: s._id || s.id })));
     } catch (err) {
       console.error('Mood browse error:', err);

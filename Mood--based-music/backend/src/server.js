@@ -51,7 +51,15 @@ const { getRecommendations } = require('./services/recommendationService');
 //  APP INITIALIZATION
 // =============================================
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5050;
+
+// Health check routes (must be first, before any middleware)
+app.get('/', (req, res) => {
+  res.json({ status: 'API running', service: 'Mood recommender' });
+});
+app.get('/health', (req, res) => {
+  res.json({ status: 'API running', service: 'Mood recommender' });
+});
 
 // =============================================
 //  GLOBAL MIDDLEWARE
@@ -59,9 +67,12 @@ const PORT = process.env.PORT || 5000;
 
 // CORS - Allow frontend origins
 app.use(cors({
-  origin: process.env.CORS_ORIGIN
-    ? process.env.CORS_ORIGIN.split(',').map(origin => origin.trim())
-    : '*',
+  origin: [
+    'http://localhost:5173',
+    ...(process.env.CORS_ORIGIN
+      ? process.env.CORS_ORIGIN.split(',').map(origin => origin.trim())
+      : ['*'])
+  ],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization'],
@@ -119,6 +130,11 @@ app.get('/', (req, res) => {
   });
 });
 
+// Health check routes (must be before any auth/security middleware)
+app.get('/health', (req, res) => {
+  res.json({ status: 'API running', service: 'Mood recommender' });
+});
+
 // =============================================
 //  API ROUTES
 // =============================================
@@ -140,6 +156,9 @@ app.use('/api/recommendations', recommendationRoutes);
 
 // New REST-style recommendations
 app.use('/api/recommend', recommendationRoutes);
+
+// ML Python recommend route (patched)
+app.use('/api/recommend', require('../routes/recommend'));
 
 // =============================================
 //  LEGACY / COMPATIBILITY ENDPOINTS
@@ -180,7 +199,7 @@ const FALLBACK_TRACKS = [
     artist: 'Static Pulse',
     genres: ['Synthwave', 'Electronic'],
     image: 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=500&h=500&fit=crop',
-    audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
+    audioUrl: null,
   },
   {
     id: 'fallback-2',
@@ -188,7 +207,7 @@ const FALLBACK_TRACKS = [
     artist: 'Velvet Echo',
     genres: ['Cyberpunk', 'Chill'],
     image: 'https://images.unsplash.com/photo-1557672172-298e090bd0f1?w=500&h=500&fit=crop',
-    audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3',
+    audioUrl: null,
   },
   {
     id: 'fallback-3',
@@ -196,7 +215,7 @@ const FALLBACK_TRACKS = [
     artist: 'The Circuit',
     genres: ['Electronic', 'Dance'],
     image: 'https://images.unsplash.com/photo-1558591710-4b4a1ae0f04d?w=500&h=500&fit=crop',
-    audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3',
+    audioUrl: null,
   },
   {
     id: 'fallback-4',
@@ -204,7 +223,7 @@ const FALLBACK_TRACKS = [
     artist: 'Kavinsky',
     genres: ['Synthwave', 'Driving'],
     image: 'https://images.unsplash.com/photo-1517430529647-90cce5b4fb15?w=500&h=500&fit=crop',
-    audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3',
+    audioUrl: null,
   },
 ];
 
